@@ -1,4 +1,4 @@
-# Fold a LaTeX file to a chosen sectioning depth in Emacs.
+# Fold a LaTeX file to a chosen section depth in Emacs
 
 The package works like a book's table of contents. 
 You choose how deep the table of contents goes, and the body text between the headings is hidden behind an ellipsis. 
