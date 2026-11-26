@@ -1,0 +1,120 @@
+#+TITLE: latex-fold-subsections User Manual
+#+AUTHOR: Blaine Mooers
+#+LaTeX_HEADER: \usepackage[margin=0.5in]{geometry}
+#+LaTeX_HEADER: \usepackage{booktabs}
+#+LaTeX_HEADER: \usepackage{makeidx}
+#+LaTeX_HEADER: \makeindex
+#+OPTIONS: toc:2
+
+* Overview
+#+LATEX: \index{overview}\index{folding}
+
+=latex-fold-subsections= folds a LaTeX file to a chosen sectioning depth. Think of the table of contents of a book. A short table of contents lists only the chapters. A detailed one lists the sections inside each chapter too. The three main commands of this package let you choose how detailed that table of contents is, and they hide the body text between the headings.
+
+The folds are overlays. The text of the file is never changed, and the buffer is not marked as modified.
+
+* Installation
+#+LATEX: \index{installation}\index{load-path}\index{straight.el}
+
+Add the folder to the =load-path= and turn the minor mode on in LaTeX buffers.
+
+#+BEGIN_SRC emacs-lisp
+(add-to-list 'load-path "~/6112MooersLabGitHubLabRepos/latex-fold-subsections")
+(require 'latex-fold-subsections)
+(add-hook 'LaTeX-mode-hook #'latex-fold-subsections-mode)
+(with-eval-after-load 'latex-fold-subsections
+  (define-key latex-fold-subsections-mode-map (kbd "C-c f")
+              latex-fold-subsections-command-map))
+#+END_SRC
+
+The same setup with =straight.el= and =use-package= follows.
+
+#+BEGIN_SRC emacs-lisp
+(use-package latex-fold-subsections
+  :straight (latex-fold-subsections :type git :host github
+                                    :repo "MooersLab/latex-fold-subsections")
+  :hook (LaTeX-mode . latex-fold-subsections-mode)
+  :bind-keymap ("C-c f" . latex-fold-subsections-command-map))
+#+END_SRC
+
+* Commands
+#+LATEX: \index{commands}\index{keybindings}\index{prefix keymap}
+
+The package binds no keys by default. The keys in Table [[tab:commands]] assume that the prefix keymap is bound to =C-c f=.
+
+#+CAPTION: Commands and their keys when the prefix keymap is bound to =C-c f=.
+#+NAME: tab:commands
+#+ATTR_LATEX: :booktabs t :center t
+| Keys      | Command                                 | Action                                         |
+|-----------+-----------------------------------------+------------------------------------------------|
+| =C-c f 1= | latex-fold-subsections-sections         | Show headings down to =\section=               |
+| =C-c f 2= | latex-fold-subsections-subsections      | Show headings down to =\subsection=            |
+| =C-c f 3= | latex-fold-subsections-subsubsections   | Show headings down to =\subsubsection=         |
+| =C-c f a= | latex-fold-subsections-show-all         | Remove every fold                              |
+| =C-c f t= | latex-fold-subsections-toggle           | Fold or unfold the unit at point               |
+| =C-c f n= | latex-fold-subsections-next-heading     | Move to the next visible heading               |
+| =C-c f p= | latex-fold-subsections-previous-heading | Move to the previous visible heading           |
+
+** The three depth commands
+#+LATEX: \index{section}\index{subsection}\index{subsubsection}\index{depth}
+
+Each depth command first removes the existing folds and then folds the whole buffer. A heading at the chosen depth or above stays visible. Everything else is hidden, including the text between a =\section= line and its first =\subsection= when you fold to the subsection depth.
+
+** Toggle
+#+LATEX: \index{toggle}
+
+=latex-fold-subsections-toggle= acts on one unit. On a folded heading, or inside a fold, it removes that fold. Elsewhere, it folds the nearest heading at or before point. The fold reaches to the next heading of the same or a higher level, so a folded =\section= hides its subsections.
+
+A common workflow is to fold to depth 1, move to the section of interest with =C-c f n=, and open only that section with =C-c f t=.
+
+* Rules for what is folded
+#+LATEX: \index{rules}\index{starred headings}\index{preamble}\index{isearch}
+
+- Starred headings and headings with an optional short title are recognized.
+- =\part= and =\chapter= lines always remain visible.
+- The preamble and the text before the first heading are never hidden.
+- Folding stops at =\end{document}=.
+- A heading inside a comment is ignored.
+- Isearch opens a fold when it finds a match inside the fold.
+- A heading inside a =verbatim= or =minted= environment is treated as a real heading because the package matches lines and does not parse environments.
+
+* Customization
+#+LATEX: \index{customization}\index{paragraph}\index{bibliography}
+
+#+CAPTION: User options. Change them with =M-x customize-group RET latex-fold-subsections=.
+#+NAME: tab:options
+#+ATTR_LATEX: :booktabs t :center t
+| Variable                           | Default                           | Purpose                              |
+|------------------------------------+-----------------------------------+--------------------------------------|
+| latex-fold-subsections-levels      | part to subsubsection             | Maps macro names to outline levels   |
+| latex-fold-subsections-stop-regexp | matches =\end{document}=          | The line where folding stops         |
+
+To treat =\paragraph= as a fourth level, add it to the alist.
+
+#+BEGIN_SRC emacs-lisp
+(add-to-list 'latex-fold-subsections-levels '("paragraph" . 4) t)
+#+END_SRC
+
+* Relation to other packages
+#+LATEX: \index{beamer-section-fold}\index{outline-minor-mode}\index{TeX-fold-mode}
+
+- =beamer-section-fold= folds beamer slides between =\section= and =\subsection= lines. Its prefix is =C-c s=, so both packages can be active together.
+- =outline-minor-mode= with AUCTeX can do similar folding. This package is smaller, needs no setup of =outline-regexp=, and gives one command per depth.
+- =TeX-fold-mode= in AUCTeX folds macros and environments, not sections.
+
+* Testing
+#+LATEX: \index{testing}\index{ERT}\index{package-lint}\index{checkdoc}
+
+Run =make test= for the 33 ERT tests, =make compile= for a byte-compilation with warnings as errors, =make checkdoc= for the docstrings, and =make lint= for =package-lint=.
+
+* To-do
+#+LATEX: \index{to-do}
+
+#+BEGIN_SRC org
+- [ ] Push the repository to GitHub under MooersLab.
+- [ ] Confirm that C-c f is free with C-h k C-c f in a LaTeX buffer.
+- [ ] Tag version 0.1.0.
+- [ ] Submit the recipe to MELPA.
+#+END_SRC
+
+#+LATEX: \printindex

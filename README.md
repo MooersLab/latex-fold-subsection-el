@@ -1,0 +1,164 @@
+# latex-fold-subsections
+
+Fold a LaTeX file to a chosen sectioning depth in Emacs.
+
+The package works like the table of contents of a book. You choose how deep the table of contents goes, and the body text between the headings is hidden behind an ellipsis. Nothing in the file is changed because the folds are overlays.
+
+## The three main commands
+
+| Command | Headings that remain visible |
+|---|---|
+| `latex-fold-subsections-sections` | `\section` |
+| `latex-fold-subsections-subsections` | `\section` and `\subsection` |
+| `latex-fold-subsections-subsubsections` | `\section`, `\subsection`, and `\subsubsection` |
+
+A file folded with `latex-fold-subsections-subsections` looks like this.
+
+```latex
+\documentclass{article}
+\begin{document}
+
+\section{Introduction}...
+\subsection{Background}...
+\subsection{Motivation}...
+\section{Methods}
+\subsection{Crystals}...
+\section{Results}...
+\end{document}
+```
+
+## Supporting commands
+
+| Command | Action |
+|---|---|
+| `latex-fold-subsections-show-all` | Remove every fold. |
+| `latex-fold-subsections-toggle` | Fold or unfold the sectioning unit at point. |
+| `latex-fold-subsections-next-heading` | Move to the next visible heading. |
+| `latex-fold-subsections-previous-heading` | Move to the previous visible heading. |
+| `latex-fold-subsections-mode` | Minor mode that carries the keymap and removes the folds when it is turned off. |
+
+## Behavior
+
+- Starred headings such as `\section*{...}` and headings with a short title such as `\section[short]{long}` are recognized.
+- `\part` and `\chapter` lines always remain visible.
+- The preamble and any text before the first heading are never hidden.
+- Folding stops at `\end{document}`.
+- A commented heading such as `% \section{Old}` is ignored.
+- Isearch opens a fold when it finds a match inside the fold.
+- Running a depth command replaces the folds from the previous depth command.
+
+## Requirements
+
+Emacs 25.1 or later. The package has no other dependencies. It works with the built-in `latex-mode` and with AUCTeX.
+
+## Installation
+
+### With straight.el and use-package
+
+```elisp
+(use-package latex-fold-subsections
+  :straight (latex-fold-subsections :type git :host github
+                                    :repo "MooersLab/latex-fold-subsections")
+  :hook (LaTeX-mode . latex-fold-subsections-mode)
+  :bind-keymap ("C-c f" . latex-fold-subsections-command-map))
+```
+
+### Manually
+
+Clone the repository and add the following lines to your `init.el`.
+
+```elisp
+(add-to-list 'load-path "~/6112MooersLabGitHubLabRepos/latex-fold-subsections")
+(require 'latex-fold-subsections)
+(add-hook 'LaTeX-mode-hook #'latex-fold-subsections-mode)
+```
+
+### From MELPA
+
+The package is not on MELPA yet. This recipe is ready for a pull request to MELPA.
+
+```elisp
+(latex-fold-subsections :fetcher github :repo "MooersLab/latex-fold-subsections")
+```
+
+## Suggested keybindings
+
+The package binds no keys by default. This follows the MELPA convention that reserves `C-c` followed by a letter for the user. The package supplies a prefix keymap named `latex-fold-subsections-command-map` instead. You attach that keymap to one prefix key, and the seven commands follow from it.
+
+### Recommended prefix: `C-c f`
+
+The prefix `C-c f` (f for fold) was chosen after reading `~/.emacs.d/init.el` on 2026-11-26. The table lists the `C-c` prefixes that the init file already uses.
+
+| Prefix | Used by |
+|---|---|
+| `C-c b` | `citar-insert-citation` |
+| `C-c d` | `delete-trailing-whitespace` |
+| `C-c e` | `ebib` |
+| `C-c n` | `citar-open-notes` (`C-c n b`) and the org-roam note command (`C-c n l`) |
+| `C-c o` | `citar-open` (`C-c o o`) |
+| `C-c w` | `whisper-run`, `whisper-file`, `whisper-dvr`, and `writing-schedule-command-map` |
+| `C-c s` | `beamer-section-fold-mode`, when that package is loaded |
+| `C-c C-g` | `doi-add-bibtex-entry` in LaTeX buffers |
+| `C-c C-<letter>`, `C-c [`, `C-c (`, `C-c )`, `C-c =` | AUCTeX and RefTeX |
+
+`C-c f` is free in that file. It does not collide with `C-c s`, so this package and `beamer-section-fold` can be active in the same buffer.
+
+One caveat applies. The init file also loads eight personal elisp files with `load-file`, such as `mooerslab.el` and `private-homemade-functions.el`. Those files were not read. Run this check in a LaTeX buffer before you adopt the prefix.
+
+```
+C-h k C-c f
+```
+
+Emacs replies in the echo area with `C-c f is undefined` when the prefix is free. If the prefix is taken, `C-c l` and `C-c z` are the next best choices because they are also unused in `init.el`.
+
+### Key sequences with the recommended prefix
+
+| Keys | Command | Mnemonic |
+|---|---|---|
+| `C-c f 1` | `latex-fold-subsections-sections` | depth 1 |
+| `C-c f 2` | `latex-fold-subsections-subsections` | depth 2 |
+| `C-c f 3` | `latex-fold-subsections-subsubsections` | depth 3 |
+| `C-c f a` | `latex-fold-subsections-show-all` | all |
+| `C-c f t` | `latex-fold-subsections-toggle` | toggle |
+| `C-c f n` | `latex-fold-subsections-next-heading` | next |
+| `C-c f p` | `latex-fold-subsections-previous-heading` | previous |
+
+### Configuration for a manual installation
+
+These lines limit the prefix to buffers where the minor mode is on.
+
+```elisp
+(with-eval-after-load 'latex-fold-subsections
+  (define-key latex-fold-subsections-mode-map (kbd "C-c f")
+              latex-fold-subsections-command-map))
+```
+
+## Customization
+
+| Variable | Purpose |
+|---|---|
+| `latex-fold-subsections-levels` | Alist that maps macro names to outline levels. Add `("paragraph" . 4)` to make `\paragraph` a recognized heading. |
+| `latex-fold-subsections-stop-regexp` | Regexp for the line where folding stops. Set it to match `\bibliography` to keep the bibliography line visible. |
+
+## Testing
+
+The test suite has 33 ERT tests.
+
+```bash
+make test       # run the ERT tests
+make compile    # byte-compile; warnings are errors
+make checkdoc   # check the docstrings
+make lint       # run package-lint
+```
+
+## Documentation
+
+See `latex-fold-subsections-documentation.org` for the user manual.
+
+## License
+
+GPL-3.0-or-later. See `LICENSE`.
+
+## Author
+
+Blaine Mooers, Department of Biochemistry and Physiology, University of Oklahoma Health Campus. Email: blaine-mooers@ou.edu
