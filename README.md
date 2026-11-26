@@ -5,8 +5,8 @@ You choose how deep the table of contents goes, and the body text between the he
 Nothing in the file is changed because the folds are overlays.
 You can fold everything and open one section at a time.
 
-I know, similar functionality already exists with the table of contents provided by RefTeX via `C-c =`.
-My approach feels more like the org-mode approach and does not cede space to a table of contents.
+Similar functionality already exists with the table of contents provided by RefTeX via `C-c =`.
+However, my approach feels more like the org-mode approach and does not cede space to a table of contents.
 
 ## The three main commands
 
@@ -112,7 +112,7 @@ The prefix `C-c f` (f for fold) was chosen after reading `~/.emacs.d/init.el` on
 `C-c f` is free in that file. It does not collide with `C-c s`, so this package and `beamer-section-fold` can be active in the same buffer.
 
 One caveat applies. 
-The init file also loads eight personal elisp files with `load-file`, such as `mooerslab.el` and `private-homemade-functions.el`. 
+The init file also loads eight personal Elisp files with `load-file`, such as `mooerslab.el` and `private-homemade-functions.el`. 
 Those files were not read. 
 Run this check in a LaTeX buffer before you adopt the prefix.
 
@@ -173,4 +173,8 @@ GPL-3.0-or-later. See `LICENSE`.
 
 ## Author
 
-Blaine Mooers, Department of Biochemistry and Physiology, University of Oklahoma Health Campus. Email: blaine-mooers@ou.edu
+Blaine Mooers, Department of Biochemistry and Physiology, University of Oklahoma Health Sciences Center. Email: blaine-mooers@ou.edu
+
+## Funding
+
+
