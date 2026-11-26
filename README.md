@@ -1,8 +1,12 @@
-# latex-fold-subsections
+# Fold a LaTeX file to a chosen sectioning depth in Emacs.
 
-Fold a LaTeX file to a chosen sectioning depth in Emacs.
+The package works like a book's table of contents. 
+You choose how deep the table of contents goes, and the body text between the headings is hidden behind an ellipsis. 
+Nothing in the file is changed because the folds are overlays.
+You can fold everything and open one section at a time.
 
-The package works like the table of contents of a book. You choose how deep the table of contents goes, and the body text between the headings is hidden behind an ellipsis. Nothing in the file is changed because the folds are overlays.
+I know, similar functionality already exists with the table of contents provided by RefTeX via `C-c =`.
+My approach feels more like the org-mode approach and does not cede space to a table of contents.
 
 ## The three main commands
 
@@ -49,7 +53,8 @@ A file folded with `latex-fold-subsections-subsections` looks like this.
 
 ## Requirements
 
-Emacs 25.1 or later. The package has no other dependencies. It works with the built-in `latex-mode` and with AUCTeX.
+Emacs 25.1 or later. The package has no other dependencies. 
+It works with the built-in `latex-mode` and with AUCTeX.
 
 ## Installation
 
@@ -58,7 +63,7 @@ Emacs 25.1 or later. The package has no other dependencies. It works with the bu
 ```elisp
 (use-package latex-fold-subsections
   :straight (latex-fold-subsections :type git :host github
-                                    :repo "MooersLab/latex-fold-subsections")
+                                    :repo "MooersLab/latex-fold-subsection-el")
   :hook (LaTeX-mode . latex-fold-subsections-mode)
   :bind-keymap ("C-c f" . latex-fold-subsections-command-map))
 ```
@@ -75,7 +80,7 @@ Clone the repository and add the following lines to your `init.el`.
 
 ### From MELPA
 
-The package is not on MELPA yet. This recipe is ready for a pull request to MELPA.
+The package is not on MELPA yet. This recipe is ready for a MELPA pull request.
 
 ```elisp
 (latex-fold-subsections :fetcher github :repo "MooersLab/latex-fold-subsections")
@@ -83,7 +88,10 @@ The package is not on MELPA yet. This recipe is ready for a pull request to MELP
 
 ## Suggested keybindings
 
-The package binds no keys by default. This follows the MELPA convention that reserves `C-c` followed by a letter for the user. The package supplies a prefix keymap named `latex-fold-subsections-command-map` instead. You attach that keymap to one prefix key, and the seven commands follow from it.
+The package binds no keys by default. 
+This follows the MELPA convention that reserves `C-c` followed by a letter for the user. 
+The package supplies a prefix keymap named `latex-fold-subsections-command-map` instead. 
+You attach that keymap to one prefix key, and the seven commands follow from it.
 
 ### Recommended prefix: `C-c f`
 
@@ -103,13 +111,17 @@ The prefix `C-c f` (f for fold) was chosen after reading `~/.emacs.d/init.el` on
 
 `C-c f` is free in that file. It does not collide with `C-c s`, so this package and `beamer-section-fold` can be active in the same buffer.
 
-One caveat applies. The init file also loads eight personal elisp files with `load-file`, such as `mooerslab.el` and `private-homemade-functions.el`. Those files were not read. Run this check in a LaTeX buffer before you adopt the prefix.
+One caveat applies. 
+The init file also loads eight personal elisp files with `load-file`, such as `mooerslab.el` and `private-homemade-functions.el`. 
+Those files were not read. 
+Run this check in a LaTeX buffer before you adopt the prefix.
 
 ```
 C-h k C-c f
 ```
 
-Emacs replies in the echo area with `C-c f is undefined` when the prefix is free. If the prefix is taken, `C-c l` and `C-c z` are the next best choices because they are also unused in `init.el`.
+Emacs replies in the echo area with `C-c f is undefined` when the prefix is free. 
+If the prefix is taken, `C-c l` and `C-c z` are the next best choices because they are also unused in `init.el`.
 
 ### Key sequences with the recommended prefix
 
@@ -137,7 +149,7 @@ These lines limit the prefix to buffers where the minor mode is on.
 
 | Variable | Purpose |
 |---|---|
-| `latex-fold-subsections-levels` | Alist that maps macro names to outline levels. Add `("paragraph" . 4)` to make `\paragraph` a recognized heading. |
+| `latex-fold-subsections-levels` | List that maps macro names to outline levels. Add `("paragraph" . 4)` to make `\paragraph` a recognized heading. |
 | `latex-fold-subsections-stop-regexp` | Regexp for the line where folding stops. Set it to match `\bibliography` to keep the bibliography line visible. |
 
 ## Testing
