@@ -1,3 +1,7 @@
+![Version](https://img.shields.io/static/v1?label=latex-fold-subsections&message=0.1.0&color=brightcolor)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![Emacs](https://img.shields.io/badge/Emacs-25.1+-purple.svg)](https://www.gnu.org/software/emacs/)
+
 # Fold a LaTeX file to a chosen section depth in Emacs
 
 The package works like a book's table of contents. 
@@ -175,6 +179,15 @@ GPL-3.0-or-later. See `LICENSE`.
 
 Blaine Mooers, Department of Biochemistry and Physiology, University of Oklahoma Health Sciences Center. Email: blaine-mooers@ou.edu
 
-## Funding
+## Update table
 
+| Version | Changes                                                         | Date             |
+|:--------|:----------------------------------------------------------------|:-----------------|
+| 0.1.0   | Initiate project. Added badges, funding, and this update table. | 2026 November 26 |
 
+## Sources of funding
+
+- NIH: R01 CA242845
+- NIH: R01 AI088011
+- NIH: P30 CA225520 (PI: R. Mannel)
+- NIH: P20 GM103640 and P30 GM145423 (PI: A. West)
