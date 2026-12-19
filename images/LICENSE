@@ -1,0 +1,36 @@
+License for the images in this folder
+=====================================
+
+Copyright (C) 2026 Blaine Mooers
+
+The images and GIF animations in this folder are licensed under the
+Creative Commons Attribution 4.0 International License (CC BY 4.0).
+
+You are free to share and adapt these images for any purpose, including
+commercial use, provided that you give appropriate credit, provide a link
+to the license, and indicate if changes were made.
+
+The full text of the license is available at
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+SPDX-License-Identifier: CC-BY-4.0
+
+Scope
+-----
+
+This license covers only the files in this folder. The source code of
+latex-fold-subsections is licensed under the GNU General Public License,
+version 3 or later. See the LICENSE file in the root of the repository.
+
+The images are screenshots of GNU Emacs 29.3 with the modus-operandi theme
+editing a sample LaTeX file written for this project.
+
+Files
+-----
+
+fold-depths.gif          The three depth commands, then show all.
+toggle-and-navigate.gif  Toggling folds and moving between headings.
+unfolded.png             The sample file with no folds.
+sections.png             Headings shown down to \section.
+subsections.png          Headings shown down to \subsection.
+subsubsections.png       Headings shown down to \subsubsection.

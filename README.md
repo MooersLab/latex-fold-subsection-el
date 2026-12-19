@@ -9,6 +9,10 @@ You choose how deep the table of contents goes, and the body text between the he
 Nothing in the file is changed because the folds are overlays.
 You can fold everything and open one section at a time.
 
+![Animation of the three depth commands folding a LaTeX file to sections, subsections, and subsubsections, followed by the command that removes every fold](images/fold-depths.gif)
+
+The animation uses the recommended `C-c f` prefix that is described under [Suggested keybindings](#suggested-keybindings).
+
 Similar functionality already exists with the table of contents provided by RefTeX via `C-c =`.
 However, my approach feels more like the org-mode approach and does not cede space to a table of contents.
 
@@ -35,6 +39,14 @@ A file folded with `latex-fold-subsections-subsections` looks like this.
 \end{document}
 ```
 
+The screenshots show the same sample file without folds and at each of the three depths.
+
+| Unfolded | `latex-fold-subsections-sections` |
+|:---:|:---:|
+| ![The sample LaTeX file with no folds](images/unfolded.png) | ![The sample file with headings shown down to section](images/sections.png) |
+| **`latex-fold-subsections-subsections`** | **`latex-fold-subsections-subsubsections`** |
+| ![The sample file with headings shown down to subsection](images/subsections.png) | ![The sample file with headings shown down to subsubsection](images/subsubsections.png) |
+
 ## Supporting commands
 
 | Command | Action |
@@ -44,6 +56,10 @@ A file folded with `latex-fold-subsections-subsections` looks like this.
 | `latex-fold-subsections-next-heading` | Move to the next visible heading. |
 | `latex-fold-subsections-previous-heading` | Move to the previous visible heading. |
 | `latex-fold-subsections-mode` | Minor mode that carries the keymap and removes the folds when it is turned off. |
+
+The toggle command opens or closes one unit at a time, and the two navigation commands skip the headings that are hidden inside a fold.
+
+![Animation of moving between visible headings and toggling the folds of one section and one subsection](images/toggle-and-navigate.gif)
 
 ## Behavior
 
@@ -158,7 +174,7 @@ These lines limit the prefix to buffers where the minor mode is on.
 
 ## Testing
 
-The test suite has 33 ERT tests.
+The test suite has 49 ERT tests.
 
 ```bash
 make test       # run the ERT tests
@@ -173,7 +189,9 @@ See `latex-fold-subsections-documentation.org` for the user manual.
 
 ## License
 
-GPL-3.0-or-later. See `LICENSE`.
+The source code is licensed under GPL-3.0-or-later. See `LICENSE`.
+
+The images and GIF animations in the `images` folder are licensed under CC BY 4.0. See `images/LICENSE`.
 
 ## Author
 
