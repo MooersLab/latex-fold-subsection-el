@@ -91,9 +91,12 @@ Text from this line to the end of the buffer is never hidden."
   :type 'regexp
   :group 'latex-fold-subsections)
 
-(defvar latex-fold-subsections-mode)
+(defconst latex-fold-subsections--invisibility-spec
+  '(latex-fold-subsections . t)
+  "Element of `buffer-invisibility-spec' that the folds rely on.
+The cdr of t makes Emacs show an ellipsis in place of the hidden text.")
 
-;;; Internal functions
+;;; Heading recognition
 
 (defun latex-fold-subsections--heading-regexp ()
   "Return a regexp that matches a sectioning line.
@@ -102,13 +105,21 @@ The first match group holds the macro name without the backslash."
           (regexp-opt (mapcar #'car latex-fold-subsections-levels))
           "\\)\\*?[ \t]*[[{]"))
 
+(defun latex-fold-subsections--matched-level ()
+  "Return the outline level of the heading that was just matched.
+Call this only after a successful match of the heading regexp,
+before anything else changes the match data."
+  (cdr (assoc (match-string-no-properties 1)
+              latex-fold-subsections-levels)))
+
 (defun latex-fold-subsections--level-at-point ()
   "Return the outline level of the heading on the current line, or nil."
   (save-excursion
     (beginning-of-line)
     (when (looking-at (latex-fold-subsections--heading-regexp))
-      (cdr (assoc (match-string-no-properties 1)
-                  latex-fold-subsections-levels)))))
+      (latex-fold-subsections--matched-level))))
+
+;;; Fold boundaries
 
 (defun latex-fold-subsections--stop-position ()
   "Return the buffer position where folding must stop."
@@ -118,6 +129,14 @@ The first match group holds the macro name without the backslash."
         (line-beginning-position)
       (point-max))))
 
+(defun latex-fold-subsections--before-newline (position)
+  "Return POSITION moved back over the newline that precedes it, if any.
+A fold that ends here leaves the next visible line on a line of its own."
+  (if (and (> position (point-min))
+           (eq (char-before position) ?\n))
+      (1- position)
+    position))
+
 (defun latex-fold-subsections--body-end (level)
   "Return the end of the body of the heading on the current line.
 The body ends before the next heading whose level is LEVEL or
@@ -125,19 +144,17 @@ higher in the hierarchy, or at the stop position."
   (save-excursion
     (let ((regexp (latex-fold-subsections--heading-regexp))
           (stop (latex-fold-subsections--stop-position))
-          (found nil))
+          (next-heading nil))
       (end-of-line)
-      (while (and (not found) (re-search-forward regexp stop t))
-        (when (<= (cdr (assoc (match-string-no-properties 1)
-                              latex-fold-subsections-levels))
-                  level)
-          (setq found (line-beginning-position))))
-      (let ((end (or found stop)))
-        ;; Leave the newline before the next visible line in place.
-        (if (and (> end (point-min))
-                 (eq (char-before end) ?\n))
-            (1- end)
-          end)))))
+      (while (and (not next-heading) (re-search-forward regexp stop t))
+        (when (<= (latex-fold-subsections--matched-level) level)
+          (setq next-heading (line-beginning-position))))
+      (latex-fold-subsections--before-newline (or next-heading stop)))))
+
+;;; Fold overlays
+;;
+;; A fold is an overlay that carries the property
+;; `latex-fold-subsections' and makes its text invisible.
 
 (defun latex-fold-subsections--overlays (&optional beg end)
   "Return the fold overlays between BEG and END.
@@ -148,17 +165,33 @@ BEG and END default to the limits of the buffer."
         (push ov result)))
     result))
 
+(defun latex-fold-subsections--overlays-at (position)
+  "Return the fold overlays that cover the character after POSITION."
+  (latex-fold-subsections--overlays position (1+ position)))
+
+(defun latex-fold-subsections--remove-overlays ()
+  "Delete every fold overlay in the buffer."
+  (save-restriction
+    (widen)
+    (mapc #'delete-overlay (latex-fold-subsections--overlays))))
+
 (defun latex-fold-subsections--open (overlay)
   "Delete OVERLAY so that Isearch can reveal a match inside it."
   (delete-overlay overlay))
 
+(defun latex-fold-subsections--ensure-invisibility-spec ()
+  "Add the fold element to `buffer-invisibility-spec' unless it is there.
+`add-to-invisibility-spec' does not check for duplicates, and the
+spec is the symbol t rather than a list in a fresh buffer."
+  (unless (and (listp buffer-invisibility-spec)
+               (member latex-fold-subsections--invisibility-spec
+                       buffer-invisibility-spec))
+    (add-to-invisibility-spec latex-fold-subsections--invisibility-spec)))
+
 (defun latex-fold-subsections--hide (beg end)
   "Hide the text between BEG and END.  Return the new overlay or nil."
   (when (> end beg)
-    (unless (and (listp buffer-invisibility-spec)
-                 (member '(latex-fold-subsections . t)
-                         buffer-invisibility-spec))
-      (add-to-invisibility-spec '(latex-fold-subsections . t)))
+    (latex-fold-subsections--ensure-invisibility-spec)
     (let ((ov (make-overlay beg end nil t nil)))
       (overlay-put ov 'latex-fold-subsections t)
       (overlay-put ov 'invisible 'latex-fold-subsections)
@@ -167,9 +200,12 @@ BEG and END default to the limits of the buffer."
                    #'latex-fold-subsections--open)
       ov)))
 
+;;; Folding
+
 (defun latex-fold-subsections--fold-heading (level)
   "Fold the body of the heading on the current line.
-The fold reaches to the next heading at LEVEL or higher."
+The fold reaches to the next heading at LEVEL or higher.
+Return the new overlay, or nil when the heading has no body."
   (latex-fold-subsections--hide
    (line-end-position)
    (latex-fold-subsections--body-end level)))
@@ -184,22 +220,34 @@ Return the number of folds made."
     (save-excursion
       (goto-char (point-min))
       (while (re-search-forward regexp stop t)
-        (when (and (<= (latex-fold-subsections--level-at-point) level)
+        (when (and (<= (latex-fold-subsections--matched-level) level)
                    (latex-fold-subsections--fold-heading level))
           (setq count (1+ count)))
         (end-of-line)))
     count))
 
-(defun latex-fold-subsections--remove-overlays ()
-  "Delete every fold overlay in the buffer."
-  (save-restriction
-    (widen)
-    (mapc #'delete-overlay (latex-fold-subsections--overlays))))
+(defun latex-fold-subsections--fold-and-report (level macro-name)
+  "Fold the buffer to LEVEL and report the number of folds made.
+MACRO-NAME is the sectioning macro at LEVEL, without the backslash."
+  (let ((count (latex-fold-subsections--fold-to-level level)))
+    (message "Folded %d block%s; headings are shown down to \\%s"
+             count (if (= count 1) "" "s") macro-name)))
 
-(defun latex-fold-subsections--report (count unit)
-  "Report that COUNT folds were made at the depth named UNIT."
-  (message "Folded %d block%s; headings are shown down to \\%s"
-           count (if (= count 1) "" "s") unit))
+;;; Navigation
+
+(defun latex-fold-subsections--goto-visible-heading (search-function)
+  "Move point to the nearest visible sectioning line.
+SEARCH-FUNCTION is `re-search-forward' or `re-search-backward' and
+sets the direction.  Return the new position.  When there is no
+visible heading in that direction, return nil; point may then have
+moved, so the caller must restore it."
+  (let ((regexp (latex-fold-subsections--heading-regexp))
+        (found nil))
+    (while (and (not found) (funcall search-function regexp nil t))
+      (unless (invisible-p (line-beginning-position))
+        (setq found (line-beginning-position))))
+    (when found
+      (goto-char found))))
 
 ;;; Commands
 
@@ -209,8 +257,7 @@ Return the number of folds made."
 \\part and \\chapter lines also remain visible.  The preamble and
 any text before the first heading are left alone."
   (interactive)
-  (latex-fold-subsections--report
-   (latex-fold-subsections--fold-to-level 1) "section"))
+  (latex-fold-subsections--fold-and-report 1 "section"))
 
 ;;;###autoload
 (defun latex-fold-subsections-subsections ()
@@ -218,16 +265,14 @@ any text before the first heading are left alone."
 Body text is hidden, including the text between a \\section line
 and its first \\subsection."
   (interactive)
-  (latex-fold-subsections--report
-   (latex-fold-subsections--fold-to-level 2) "subsection"))
+  (latex-fold-subsections--fold-and-report 2 "subsection"))
 
 ;;;###autoload
 (defun latex-fold-subsections-subsubsections ()
   "Fold the buffer so that headings down to \\subsubsection remain visible.
 Body text is hidden at every level."
   (interactive)
-  (latex-fold-subsections--report
-   (latex-fold-subsections--fold-to-level 3) "subsubsection"))
+  (latex-fold-subsections--fold-and-report 3 "subsubsection"))
 
 ;;;###autoload
 (defun latex-fold-subsections-show-all ()
@@ -245,46 +290,37 @@ fold.  Otherwise, fold the body of the nearest heading at or
 before point.  The fold reaches to the next heading of the same
 or a higher level, so the nested headings are hidden too."
   (interactive)
-  (let ((folds (or (latex-fold-subsections--overlays
-                    (line-end-position) (1+ (line-end-position)))
-                   (latex-fold-subsections--overlays
-                    (point) (1+ (point))))))
+  ;; The fold of a heading starts at the end of the heading line.
+  (let ((folds (or (latex-fold-subsections--overlays-at (line-end-position))
+                   (latex-fold-subsections--overlays-at (point)))))
     (if folds
         (mapc #'delete-overlay folds)
       (save-excursion
         (end-of-line)
-        (if (re-search-backward (latex-fold-subsections--heading-regexp)
-                                nil t)
-            (latex-fold-subsections--fold-heading
-             (latex-fold-subsections--level-at-point))
-          (user-error "No sectioning command at or before point"))))))
+        (unless (re-search-backward (latex-fold-subsections--heading-regexp)
+                                    nil t)
+          (user-error "No sectioning command at or before point"))
+        (latex-fold-subsections--fold-heading
+         (latex-fold-subsections--matched-level))))))
 
 (defun latex-fold-subsections-next-heading ()
   "Move point to the next visible sectioning line."
   (interactive)
-  (let ((regexp (latex-fold-subsections--heading-regexp))
-        (origin (point))
-        (found nil))
+  (let ((origin (point)))
+    ;; Start after the current line so that its own heading is skipped.
     (end-of-line)
-    (while (and (not found) (re-search-forward regexp nil t))
-      (unless (invisible-p (line-beginning-position))
-        (setq found (line-beginning-position))))
-    (goto-char (or found origin))
-    (unless found
+    (unless (latex-fold-subsections--goto-visible-heading #'re-search-forward)
+      (goto-char origin)
       (message "No next heading"))))
 
 (defun latex-fold-subsections-previous-heading ()
   "Move point to the previous visible sectioning line."
   (interactive)
-  (let ((regexp (latex-fold-subsections--heading-regexp))
-        (origin (point))
-        (found nil))
+  (let ((origin (point)))
+    ;; Start before the current line so that its own heading is skipped.
     (beginning-of-line)
-    (while (and (not found) (re-search-backward regexp nil t))
-      (unless (invisible-p (point))
-        (setq found (point))))
-    (goto-char (or found origin))
-    (unless found
+    (unless (latex-fold-subsections--goto-visible-heading #'re-search-backward)
+      (goto-char origin)
       (message "No previous heading"))))
 
 ;;; Keymaps and minor mode
@@ -302,6 +338,8 @@ or a higher level, so the nested headings are hidden too."
   "Prefix keymap for the commands of `latex-fold-subsections-mode'.
 This keymap is not bound to any key by default.  Bind it to a
 prefix key in `latex-fold-subsections-mode-map'.")
+;; Make the symbol a prefix command as well, so that a key can be bound
+;; to the quoted symbol and not only to the value of the variable.
 (fset 'latex-fold-subsections-command-map latex-fold-subsections-command-map)
 
 (defvar latex-fold-subsections-mode-map (make-sparse-keymap)
@@ -318,7 +356,8 @@ Turning the mode off removes every fold from the buffer.
   :keymap latex-fold-subsections-mode-map
   (unless latex-fold-subsections-mode
     (latex-fold-subsections--remove-overlays)
-    (remove-from-invisibility-spec '(latex-fold-subsections . t))))
+    (remove-from-invisibility-spec
+     latex-fold-subsections--invisibility-spec)))
 
 (provide 'latex-fold-subsections)
 
