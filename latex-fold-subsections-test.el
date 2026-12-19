@@ -17,6 +17,7 @@
 
 ;;; Code:
 
+(require 'cl-lib)
 (require 'ert)
 (require 'latex-fold-subsections)
 
@@ -388,6 +389,161 @@ Results text.
     (let ((ov (car (latex-fold-subsections--overlays))))
       (funcall (overlay-get ov 'isearch-open-invisible) ov)
       (should (= 2 (length (latex-fold-subsections--overlays)))))))
+
+;;; Characterization tests
+;;
+;; These tests pin behavior that the tests above do not reach, so that
+;; a refactoring cannot change it unnoticed.
+
+(defmacro latex-fold-subsections-test--last-message (&rest body)
+  "Run BODY and return the text of the last message it displayed, or nil."
+  (declare (indent 0) (debug t))
+  (let ((text (make-symbol "text")))
+    `(let ((,text nil))
+       (cl-letf (((symbol-function 'message)
+                  (lambda (format-string &rest args)
+                    (setq ,text (apply #'format format-string args)))))
+         ,@body)
+       ,text)))
+
+(ert-deftest latex-fold-subsections-test-fold-extent ()
+  "A fold runs from the end of the heading line to the end of the body.
+The newline before the next visible line stays outside the fold."
+  (latex-fold-subsections-test--with-buffer
+      "\\section{A}\ntext\n\\section{B}\n"
+    (latex-fold-subsections-sections)
+    (let ((ov (car (latex-fold-subsections--overlays))))
+      (should (= 12 (overlay-start ov)))
+      (should (= 17 (overlay-end ov))))))
+
+(ert-deftest latex-fold-subsections-test-fold-count ()
+  (latex-fold-subsections-test--with-buffer
+      latex-fold-subsections-test--document
+    (should (= 3 (latex-fold-subsections--fold-to-level 1)))
+    (should (= 5 (latex-fold-subsections--fold-to-level 2)))
+    (should (= 7 (latex-fold-subsections--fold-to-level 3)))))
+
+(ert-deftest latex-fold-subsections-test-report-plural ()
+  (latex-fold-subsections-test--with-buffer
+      latex-fold-subsections-test--document
+    (should (equal (latex-fold-subsections-test--last-message
+                     (latex-fold-subsections-sections))
+                   "Folded 3 blocks; headings are shown down to \\section"))
+    (should (equal (latex-fold-subsections-test--last-message
+                     (latex-fold-subsections-subsections))
+                   "Folded 5 blocks; headings are shown down to \\subsection"))
+    (should (equal (latex-fold-subsections-test--last-message
+                     (latex-fold-subsections-subsubsections))
+                   (concat "Folded 7 blocks; headings are shown down to "
+                           "\\subsubsection")))))
+
+(ert-deftest latex-fold-subsections-test-report-singular ()
+  (latex-fold-subsections-test--with-buffer "\\section{A}\ntext\n"
+    (should (equal (latex-fold-subsections-test--last-message
+                     (latex-fold-subsections-sections))
+                   "Folded 1 block; headings are shown down to \\section"))))
+
+(ert-deftest latex-fold-subsections-test-part-stays-visible ()
+  (latex-fold-subsections-test--with-buffer
+      "\\part{One}\nA\n\\section{S1}\nB\n\\part{Two}\nC\n"
+    (latex-fold-subsections-sections)
+    (should (equal (latex-fold-subsections-test--visible-lines)
+                   '("\\part{One}" "\\section{S1}" "\\part{Two}")))))
+
+(ert-deftest latex-fold-subsections-test-indented-heading ()
+  (latex-fold-subsections-test--with-buffer "  \t\\section {A}\n"
+    (should (= 1 (latex-fold-subsections--level-at-point)))))
+
+(ert-deftest latex-fold-subsections-test-toggle-inside-fold ()
+  "With point inside a fold, toggle removes that fold."
+  (latex-fold-subsections-test--with-buffer
+      latex-fold-subsections-test--document
+    (latex-fold-subsections-sections)
+    (latex-fold-subsections-test--goto "Background text.")
+    (should (invisible-p (point)))
+    (latex-fold-subsections-toggle)
+    (should (= 2 (length (latex-fold-subsections--overlays))))
+    (should-not (invisible-p (point)))))
+
+(ert-deftest latex-fold-subsections-test-toggle-preserves-point ()
+  (latex-fold-subsections-test--with-buffer
+      latex-fold-subsections-test--document
+    (latex-fold-subsections-test--goto "History text.")
+    (forward-char 3)
+    (let ((origin (point)))
+      (latex-fold-subsections-toggle)
+      (should (= origin (point))))))
+
+(ert-deftest latex-fold-subsections-test-next-heading-from-mid-line ()
+  "From inside a heading line, the next heading is the one below."
+  (latex-fold-subsections-test--with-buffer
+      latex-fold-subsections-test--document
+    (latex-fold-subsections-test--goto "\\section{Introduction}")
+    (forward-char 4)
+    (latex-fold-subsections-next-heading)
+    (should (looking-at-p "\\\\subsection{Background}"))))
+
+(ert-deftest latex-fold-subsections-test-previous-heading-from-mid-line ()
+  "From inside a heading line, the previous heading is the one above."
+  (latex-fold-subsections-test--with-buffer
+      latex-fold-subsections-test--document
+    (latex-fold-subsections-test--goto "\\subsection{Background}")
+    (forward-char 4)
+    (latex-fold-subsections-previous-heading)
+    (should (looking-at-p "\\\\section{Introduction}"))))
+
+(ert-deftest latex-fold-subsections-test-previous-heading-skips-hidden ()
+  (latex-fold-subsections-test--with-buffer
+      latex-fold-subsections-test--document
+    (latex-fold-subsections-sections)
+    (latex-fold-subsections-test--goto "\\section{Methods}")
+    (latex-fold-subsections-previous-heading)
+    (should (looking-at-p "\\\\section{Introduction}"))))
+
+(ert-deftest latex-fold-subsections-test-navigation-messages ()
+  (latex-fold-subsections-test--with-buffer
+      latex-fold-subsections-test--document
+    (should (equal (latex-fold-subsections-test--last-message
+                     (latex-fold-subsections-previous-heading))
+                   "No previous heading"))
+    (goto-char (point-max))
+    (should (equal (latex-fold-subsections-test--last-message
+                     (latex-fold-subsections-next-heading))
+                   "No next heading"))
+    (latex-fold-subsections-test--goto "\\section{Methods}")
+    (should-not (latex-fold-subsections-test--last-message
+                  (latex-fold-subsections-next-heading)))))
+
+(ert-deftest latex-fold-subsections-test-command-map-navigation-keys ()
+  (should (eq (lookup-key latex-fold-subsections-command-map "n")
+              #'latex-fold-subsections-next-heading))
+  (should (eq (lookup-key latex-fold-subsections-command-map "p")
+              #'latex-fold-subsections-previous-heading)))
+
+(ert-deftest latex-fold-subsections-test-command-map-is-a-prefix-command ()
+  "The symbol can be bound to a key because its function cell holds the map."
+  (should (eq (symbol-function 'latex-fold-subsections-command-map)
+              latex-fold-subsections-command-map)))
+
+(ert-deftest latex-fold-subsections-test-folds-survive-narrowing ()
+  "Folds outside a narrowed region are removed by show-all."
+  (latex-fold-subsections-test--with-buffer
+      latex-fold-subsections-test--document
+    (latex-fold-subsections-sections)
+    (latex-fold-subsections-test--goto "\\section{Results}")
+    (narrow-to-region (point) (point-max))
+    (latex-fold-subsections-show-all)
+    (widen)
+    (should-not (latex-fold-subsections--overlays))))
+
+(ert-deftest latex-fold-subsections-test-existing-invisibility-spec-kept ()
+  "Folding adds to a list-valued invisibility spec without replacing it."
+  (latex-fold-subsections-test--with-buffer
+      latex-fold-subsections-test--document
+    (setq buffer-invisibility-spec '((outline . t)))
+    (latex-fold-subsections-sections)
+    (should (member '(outline . t) buffer-invisibility-spec))
+    (should (member '(latex-fold-subsections . t) buffer-invisibility-spec))))
 
 (provide 'latex-fold-subsections-test)
 

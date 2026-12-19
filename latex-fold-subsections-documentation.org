@@ -105,7 +105,7 @@ To treat =\paragraph= as a fourth level, add it to the alist.
 * Testing
 #+LATEX: \index{testing}\index{ERT}\index{package-lint}\index{checkdoc}
 
-Run =make test= for the 33 ERT tests, =make compile= for a byte-compilation with warnings as errors, =make checkdoc= for the docstrings, and =make lint= for =package-lint=.
+Run =make test= for the 49 ERT tests, =make compile= for a byte-compilation with warnings as errors, =make checkdoc= for the docstrings, and =make lint= for =package-lint=.
 
 * To-do
 #+LATEX: \index{to-do}
